@@ -1,132 +1,171 @@
-# mcp-drawthings
+# Draw Things MCP Server
 
-An MCP (Model Context Protocol) server for [Draw Things](https://drawthings.ai/) - enabling LLMs to generate images locally on Mac using Stable Diffusion and other AI models.
+[Draw Things](https://drawthings.ai/) アプリを活用して、**Claude Desktop / Claude Code**から**無料でローカル画像生成**ができるMCPサーバーです。
 
-## Features
+Google Gemini、OpenAIなどの有料APIなしで、MacのApple Silicon（M1〜M4）で直接画像を生成します。
 
-- **Text-to-Image Generation** - Generate images from text prompts using the currently loaded model in Draw Things
-- **Image-to-Image Transformation** - Transform existing images using text prompts
-- **Configuration Access** - Query the current Draw Things settings and loaded model
-- **Local Processing** - All image generation runs locally on your Mac using Apple Silicon (M1/M2/M3/M4)
+> 元リポジトリ: [james-see/mcp-drawthings](https://github.com/james-see/mcp-drawthings)
+> このリポジトリは、FLUX.1 Schnellモデル向けにデフォルト設定を最適化したバージョンです。
 
-## Prerequisites
+## 変更点（元リポジトリとの違い）
 
-- macOS with Apple Silicon (M1/M2/M3/M4)
-- [Draw Things](https://drawthings.ai/) app installed
-- Node.js 18 or later
+- **デフォルトsteps: 20 → 4** — FLUX.1 Schnellモデルは4 stepsで十分な品質の画像を生成します。20〜30 stepsは不要に遅くなります。
 
-## Setup
+---
 
-### 1. Enable Draw Things API Server
+## 必要要件
 
-1. Open Draw Things
-2. Click the gear icon (⚙️) to open Settings
-3. Enable **API Server** / **HTTP Server**
-4. The server runs on port 7860 by default
+- **macOS**（Apple Silicon M1/M2/M3/M4）
+- **Draw Things** アプリ（[App Store](https://apps.apple.com/app/draw-things-ai-generation/id6444050820)）
+- **Node.js** 18以上
 
-Verify the server is running:
+---
+
+## ステップ1: Draw Thingsアプリのインストールと設定
+
+### 1-1. アプリのインストール
+
+App Storeで **Draw Things** を検索してインストールします。
+
+### 1-2. 初期設定（モデルのダウンロード）
+
+アプリを初めて起動すると、モデルソースの選択画面が表示されます。
+
+| ステップ | 選択内容 |
+|----------|----------|
+| ステップ 1/3: モデルソース | **「Draw Things経由でモデルをダウンロード」** を選択 |
+| Cloud Compute | **オフ**（ローカル実行のみなので不要） |
+| ステップ 2/3: モデル選択 | 検索欄に **`flux`** と入力 → **「FLUX.1 [schnell]」** を選択 |
+| ステップ 3/3: 保存先フォルダ | デフォルトまたは任意のフォルダを選択 |
+
+> **補足:** FLUX.1 [schnell] 通常版は約11.7GBです。Mac RAMが8GBの場合は5-bit版を選択してください。
+
+ダウンロードが完了するまで待ちます。
+
+### 1-3. APIサーバーを有効にする
+
+1. 左サイドバーの **「設定」**（歯車アイコン）をクリック
+2. 上部タブの **「詳細」** をクリック
+3. **「APIサーバー」** セクションを探す
+4. 以下のように設定:
+
+| 設定項目 | 値 |
+|----------|-----|
+| サーバーオンライン | **オン**（緑色） |
+| プロトコル | **HTTP** |
+| ポート | **7860**（デフォルト） |
+
+設定後、ターミナルで確認:
 
 ```bash
 curl http://localhost:7860
 ```
 
-### 2. Configure Your MCP Client
+JSONレスポンスが返ってくれば成功です。
 
-#### Claude Desktop
+> **重要:** Draw Thingsアプリは常に起動している必要があります。アプリを閉じるとAPIサーバーも停止します。最小化しておけばOKです。
 
-Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
+---
+
+## ステップ2: MCPサーバーのインストール
+
+```bash
+git clone https://github.com/my13each/Drawthings_MCP.git
+cd Drawthings_MCP
+npm install
+npm run build
+```
+
+---
+
+## ステップ3: MCPクライアントの設定
+
+### Claude Desktop
+
+`~/Library/Application Support/Claude/claude_desktop_config.json` に追加:
 
 ```json
 {
   "mcpServers": {
     "drawthings": {
-      "command": "npx",
-      "args": ["-y", "mcp-drawthings"]
+      "command": "node",
+      "args": ["/絶対パス/Drawthings_MCP/dist/index.js"]
     }
   }
 }
 ```
 
-#### Cursor
+設定後、**Claude Desktopを再起動**します。
 
-Add to `.cursor/mcp.json` in your project or global config:
+### Claude Code
 
-```json
-{
-  "mcpServers": {
-    "drawthings": {
-      "command": "npx",
-      "args": ["-y", "mcp-drawthings"]
-    }
-  }
-}
+```bash
+claude mcp add --scope user drawthings -- node /絶対パス/Drawthings_MCP/dist/index.js
 ```
 
-### 3. Restart Your MCP Client
+新しい会話を開始すると反映されます。
 
-Restart Claude Desktop or Cursor to load the new MCP server.
+---
 
-## Available Tools
+## 使い方
 
-### `check_status`
+Claudeにこう言うだけです:
 
-Check if the Draw Things API server is running and accessible.
+> 「宇宙でピザを食べるかわいい猫を描いて」
 
-### `get_config`
+> "Generate an image of a futuristic city at sunset"
 
-Get the current Draw Things configuration including the loaded model and settings.
+> 英語のプロンプトの方が高品質な画像が生成されます。
 
-### `generate_image`
+---
 
-Generate an image from a text prompt.
+## MCPツール一覧
 
-**Parameters:**
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `prompt` | string | Yes | Text description of the image to generate |
-| `negative_prompt` | string | No | Elements to exclude from the generated image |
-| `width` | number | No | Image width in pixels (default: 512) |
-| `height` | number | No | Image height in pixels (default: 512) |
-| `steps` | number | No | Number of inference steps (default: 20) |
-| `cfg_scale` | number | No | Guidance scale (default: 7.5) |
-| `seed` | number | No | Random seed for reproducibility (-1 for random) |
-| `output_path` | string | No | Custom file path to save the image |
+| ツール | 説明 |
+|--------|------|
+| `check_status` | Draw Things APIの接続状態を確認 |
+| `get_config` | 現在ロードされているモデルと設定を取得 |
+| `generate_image` | テキストから画像を生成 |
+| `transform_image` | 既存の画像をテキストプロンプトで変換 |
 
-**Example:**
-```
-Generate an image of a futuristic city at sunset with flying cars
-```
+### generate_image パラメータ
 
-### `transform_image`
+| パラメータ | 型 | 必須 | 説明 |
+|------------|------|------|------|
+| `prompt` | string | O | 画像の説明テキスト |
+| `negative_prompt` | string | X | 除外する要素 |
+| `width` | number | X | 画像の幅（デフォルト: 512） |
+| `height` | number | X | 画像の高さ（デフォルト: 512） |
+| `steps` | number | X | 推論ステップ数（デフォルト: 4） |
+| `cfg_scale` | number | X | ガイダンススケール（デフォルト: 7.5） |
+| `seed` | number | X | シード値（-1 = ランダム） |
+| `output_path` | string | X | 保存先パス |
 
-Transform an existing image using a text prompt (img2img).
+### transform_image パラメータ
 
-**Parameters:**
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `prompt` | string | Yes | Text description of the desired transformation |
-| `image_path` | string | No* | Path to the source image file |
-| `image_base64` | string | No* | Base64-encoded source image |
-| `negative_prompt` | string | No | Elements to exclude |
-| `denoising_strength` | number | No | Transformation strength 0.0-1.0 (default: 0.75) |
-| `steps` | number | No | Number of inference steps (default: 20) |
-| `cfg_scale` | number | No | Guidance scale (default: 7.5) |
-| `seed` | number | No | Random seed (-1 for random) |
-| `output_path` | string | No | Custom file path to save the result |
+| パラメータ | 型 | 必須 | 説明 |
+|------------|------|------|------|
+| `prompt` | string | O | 変換の説明テキスト |
+| `image_path` | string | * | 元画像のファイルパス |
+| `image_base64` | string | * | Base64エンコードされた元画像 |
+| `denoising_strength` | number | X | 変換強度 0.0〜1.0（デフォルト: 0.75） |
+| `steps` | number | X | 推論ステップ数（デフォルト: 4） |
 
-*Either `image_path` or `image_base64` must be provided.
+\* `image_path` または `image_base64` のどちらか必須
 
-## Configuration
+---
 
-### Environment Variables
+## 環境変数
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `DRAWTHINGS_HOST` | `localhost` | Draw Things API host |
-| `DRAWTHINGS_PORT` | `7860` | Draw Things API port |
-| `DRAWTHINGS_OUTPUT_DIR` | `~/Pictures/drawthings-mcp` | Directory for generated images |
+| 変数 | デフォルト | 説明 |
+|------|-----------|------|
+| `DRAWTHINGS_HOST` | `localhost` | APIサーバーのホスト |
+| `DRAWTHINGS_PORT` | `7860` | APIサーバーのポート |
+| `DRAWTHINGS_OUTPUT_DIR` | `~/Pictures/drawthings-mcp` | 画像の保存ディレクトリ |
 
-## Architecture
+---
+
+## アーキテクチャ
 
 ```
 ┌─────────────────┐     stdio      ┌──────────────────┐     HTTP      ┌─────────────┐
@@ -141,48 +180,31 @@ Transform an existing image using a text prompt (img2img).
                                    └──────────────┘
 ```
 
-## Development
+---
 
-```bash
-# Clone the repository
-git clone https://github.com/james-see/mcp-drawthings
-cd mcp-drawthings
+## トラブルシューティング
 
-# Install dependencies
-npm install
+### 「Draw Things APIに接続できません」
 
-# Build
-npm run build
+1. Draw Thingsアプリが起動中か確認
+2. 設定で「サーバーオンライン」がオンになっているか確認
+3. `curl http://localhost:7860` でレスポンスを確認
+4. アプリを閉じて再起動した場合、APIサーバーを再度オンにする必要がある場合があります
 
-# Run in development mode
-npm run dev
-```
+### 画像が生成されない
 
-## Troubleshooting
+1. Draw Thingsにモデルがロードされているか確認
+2. Draw Thingsアプリで直接画像生成をテスト
+3. アプリのエラーメッセージを確認
 
-### "Cannot connect to Draw Things API"
+---
 
-1. Make sure Draw Things is running
-2. Check that the API Server is enabled in Draw Things settings
-3. Verify the server is accessible: `curl http://localhost:7860`
-4. Check if a different port is configured in Draw Things
-
-### Images not generating
-
-1. Make sure a model is loaded in Draw Things
-2. Check Draw Things for any error messages
-3. Try generating an image directly in Draw Things first
-
-### Permission errors saving images
-
-Check that the output directory is writable. You can set a custom directory using the `DRAWTHINGS_OUTPUT_DIR` environment variable.
-
-## License
+## ライセンス
 
 MIT
 
-## Related Projects
+## クレジット
 
-- [Draw Things](https://drawthings.ai/) - The AI image generation app for Mac/iOS
-- [Model Context Protocol](https://modelcontextprotocol.io/) - The protocol specification
-- [@modelcontextprotocol/sdk](https://github.com/modelcontextprotocol/typescript-sdk) - TypeScript SDK for MCP
+- 元リポジトリ: [james-see/mcp-drawthings](https://github.com/james-see/mcp-drawthings)
+- [Draw Things](https://drawthings.ai/) - Mac/iOS AI画像生成アプリ
+- [Model Context Protocol](https://modelcontextprotocol.io/) - MCPプロトコル仕様
